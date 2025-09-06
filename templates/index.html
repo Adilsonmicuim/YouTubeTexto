@@ -163,12 +163,33 @@
             padding: 20px;
             border-radius: 8px;
             border: 1px solid #e9ecef;
-            line-height: 1.6;
+            line-height: 1.8;
             font-size: 16px;
             color: #333;
-            max-height: 400px;
+            max-height: 500px;
             overflow-y: auto;
             white-space: pre-wrap;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .transcript-text .timestamp {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 14px;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            display: block;
+            border-bottom: 1px solid #e9ecef;
+            padding-bottom: 4px;
+        }
+
+        .transcript-text .timestamp:first-child {
+            margin-top: 0;
+        }
+
+        .transcript-text .paragraph {
+            margin-bottom: 20px;
+            text-align: justify;
         }
 
         .error {
@@ -221,7 +242,7 @@
     <div class="container">
         <div class="header">
             <h1>🎥 YouTube → Texto</h1>
-            <p>Extraia o texto de qualquer vídeo do YouTube</p>
+            <p>Extraia o texto de qualquer vídeo do YouTube com detecção automática de idioma</p>
         </div>
 
         <div class="content">
@@ -237,23 +258,6 @@
                     >
                 </div>
 
-                <div class="form-group">
-                    <label for="language">Idioma Preferido (opcional):</label>
-                    <select id="language" name="prefer_lang">
-                        <option value="">Detectar automaticamente</option>
-                        <option value="pt">Português</option>
-                        <option value="pt-BR">Português (Brasil)</option>
-                        <option value="en">Inglês</option>
-                        <option value="es">Espanhol</option>
-                        <option value="fr">Francês</option>
-                        <option value="de">Alemão</option>
-                        <option value="it">Italiano</option>
-                        <option value="ru">Russo</option>
-                        <option value="ja">Japonês</option>
-                        <option value="ko">Coreano</option>
-                        <option value="zh">Chinês</option>
-                    </select>
-                </div>
 
                 <button type="submit" class="btn-submit" id="submitBtn">
                     🚀 Extrair Texto
@@ -305,7 +309,6 @@
             e.preventDefault();
             
             const url = document.getElementById('url').value;
-            const language = document.getElementById('language').value;
             
             // Reset states
             loading.style.display = 'block';
@@ -315,9 +318,6 @@
             
             try {
                 const params = new URLSearchParams({ url });
-                if (language) {
-                    params.append('prefer_lang', language);
-                }
                 
                 const response = await fetch(`/transcript?${params}`);
                 const data = await response.json();
@@ -333,7 +333,10 @@
                     data.language || 'Não detectado';
                 document.getElementById('charCount').textContent = 
                     data.text.length.toLocaleString();
-                document.getElementById('transcriptText').textContent = data.text;
+                
+                // Formatar texto com timestamps
+                const formattedText = formatTextWithTimestamps(data.text);
+                document.getElementById('transcriptText').innerHTML = formattedText;
                 
                 result.style.display = 'block';
                 
@@ -345,6 +348,43 @@
                 submitBtn.disabled = false;
             }
         });
+
+        function formatTextWithTimestamps(text) {
+            if (!text) return '';
+            
+            // Divide o texto em blocos por timestamps
+            const lines = text.split('\n');
+            let formattedHtml = '';
+            let currentParagraph = '';
+            
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                
+                // Verifica se é um timestamp (formato MM:SS)
+                if (line.match(/^\d{2}:\d{2}$/)) {
+                    // Se há um parágrafo anterior, adiciona ele
+                    if (currentParagraph) {
+                        formattedHtml += `<div class="paragraph">${currentParagraph}</div>`;
+                        currentParagraph = '';
+                    }
+                    // Adiciona o timestamp
+                    formattedHtml += `<span class="timestamp">${line}</span>`;
+                } else if (line) {
+                    // Adiciona texto ao parágrafo atual
+                    if (currentParagraph) {
+                        currentParagraph += ' ';
+                    }
+                    currentParagraph += line;
+                }
+            }
+            
+            // Adiciona o último parágrafo se existir
+            if (currentParagraph) {
+                formattedHtml += `<div class="paragraph">${currentParagraph}</div>`;
+            }
+            
+            return formattedHtml;
+        }
 
         function copyToClipboard() {
             const text = document.getElementById('transcriptText').textContent;

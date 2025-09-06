@@ -22,6 +22,53 @@ def extract_video_id(url: str) -> str:
     return m.group(1)
 
 
+def format_transcript_with_timestamps(transcript_data: List[dict]) -> str:
+    """
+    Formata a transcrição agrupando por minutos com timestamps.
+    
+    Args:
+        transcript_data (List[dict]): Lista de chunks com 'start', 'duration' e 'text'
+    
+    Returns:
+        str: Texto formatado com timestamps por minuto
+    """
+    if not transcript_data:
+        return ""
+    
+    # Agrupa chunks por minuto
+    minutes_data = {}
+    
+    for chunk in transcript_data:
+        start_time = chunk.get('start', 0)
+        text = chunk.get('text', '').strip()
+        
+        if not text:
+            continue
+            
+        # Calcula o minuto (arredonda para baixo)
+        minute = int(start_time // 60)
+        
+        if minute not in minutes_data:
+            minutes_data[minute] = []
+        
+        minutes_data[minute].append(text)
+    
+    # Formata o texto final
+    formatted_parts = []
+    
+    for minute in sorted(minutes_data.keys()):
+        # Formata o timestamp (MM:SS)
+        timestamp = f"{minute:02d}:00"
+        
+        # Junta todos os textos deste minuto
+        minute_text = " ".join(minutes_data[minute]).strip()
+        
+        if minute_text:
+            formatted_parts.append(f"{timestamp}\n{minute_text}")
+    
+    return "\n\n".join(formatted_parts)
+
+
 def get_official_transcript(video_id: str, languages: Optional[List[str]] = None) -> Optional[str]:
     """
     Tenta pegar transcrição oficial (manual ou automática).
@@ -32,7 +79,7 @@ def get_official_transcript(video_id: str, languages: Optional[List[str]] = None
         languages (Optional[List[str]]): Lista de idiomas preferidos (ex: ["pt", "en"])
     
     Returns:
-        Optional[str]: Texto da transcrição ou None se não encontrar
+        Optional[str]: Texto da transcrição formatado com timestamps ou None se não encontrar
     """
     langs = languages or ["pt", "pt-BR", "en"]
     
@@ -41,14 +88,14 @@ def get_official_transcript(video_id: str, languages: Optional[List[str]] = None
         for lang in langs:
             try:
                 transcript = YouTubeTranscriptApi.get_transcript(video_id, languages=[lang])
-                return " ".join(chunk["text"] for chunk in transcript).strip()
+                return format_transcript_with_timestamps(transcript)
             except Exception:
                 continue
         
         # Tenta qualquer idioma disponível
         try:
             transcript = YouTubeTranscriptApi.get_transcript(video_id)
-            return " ".join(chunk["text"] for chunk in transcript).strip()
+            return format_transcript_with_timestamps(transcript)
         except Exception:
             pass
     except:
@@ -61,13 +108,13 @@ def get_official_transcript(video_id: str, languages: Optional[List[str]] = None
         for lang in langs:
             try:
                 transcript_data = api.fetch(video_id, languages=[lang]).to_raw_data()
-                return " ".join(chunk["text"] for chunk in transcript_data).strip()
+                return format_transcript_with_timestamps(transcript_data)
             except Exception:
                 continue
         
         try:
             transcript_data = api.fetch(video_id).to_raw_data()
-            return " ".join(chunk["text"] for chunk in transcript_data).strip()
+            return format_transcript_with_timestamps(transcript_data)
         except Exception:
             pass
     except:
@@ -108,14 +155,14 @@ def download_audio(url: str, outdir: str) -> str:
 
 def transcribe_with_whisper(audio_path: str, language: Optional[str] = None) -> dict:
     """
-    Transcreve um arquivo de áudio usando Whisper.
+    Transcreve um arquivo de áudio usando Whisper com timestamps.
     
     Args:
         audio_path (str): Caminho para o arquivo de áudio
         language (Optional[str]): Idioma para transcrição (None = detecção automática)
     
     Returns:
-        dict: Dicionário com 'language' e 'text' da transcrição
+        dict: Dicionário com 'language' e 'text' da transcrição formatada com timestamps
     """
     model = WhisperModel("small", device="cpu", compute_type="int8")
     segments, info = model.transcribe(
@@ -123,8 +170,19 @@ def transcribe_with_whisper(audio_path: str, language: Optional[str] = None) -> 
         vad_filter=True,
         language=language  # None = detecção automática
     )
-    text = " ".join(seg.text.strip() for seg in segments).strip()
-    return {"language": info.language, "text": text}
+    
+    # Converte segmentos do Whisper para formato similar ao YouTube
+    transcript_data = []
+    for seg in segments:
+        transcript_data.append({
+            'start': seg.start,
+            'text': seg.text.strip()
+        })
+    
+    # Formata com timestamps
+    formatted_text = format_transcript_with_timestamps(transcript_data)
+    
+    return {"language": info.language, "text": formatted_text}
 
 
 class TranscriptResponse(BaseModel):

@@ -46,21 +46,21 @@ http://localhost:8000
 ## Como Usar
 
 1. **Cole a URL do vídeo**: Insira a URL completa do vídeo do YouTube no campo correspondente
-2. **Escolha o idioma** (opcional): Selecione o idioma preferido ou deixe em branco para detecção automática
-3. **Clique em "Extrair Texto"**: O sistema extrairá o texto do vídeo automaticamente
-4. **Resultado**: O texto será exibido na tela com informações sobre:
+2. **Clique em "Extrair Texto"**: O sistema extrairá o texto do vídeo automaticamente com detecção de idioma
+3. **Resultado**: O texto será exibido na tela com informações sobre:
    - Fonte (legendas oficiais ou transcrição automática)
-   - Idioma detectado
+   - Idioma detectado automaticamente
    - Número de caracteres
-5. **Copiar texto**: Use o botão "Copiar Texto" para copiar o resultado
+4. **Copiar texto**: Use o botão "Copiar Texto" para copiar o resultado
 
 ## Funcionalidades
 
 - ✅ **Legendas oficiais**: Extrai legendas criadas pelo autor do vídeo ou geradas automaticamente pelo YouTube
 - ✅ **Fallback inteligente**: Se não houver legendas, transcreve o áudio automaticamente com Whisper AI
-- ✅ **Múltiplos idiomas**: Suporte para português, inglês, espanhol e outros idiomas
-- ✅ **Interface moderna**: Design responsivo e fácil de usar
+- ✅ **Detecção automática de idioma**: Sistema identifica e usa o idioma padrão do vídeo
+- ✅ **Interface simplificada**: Design limpo e fácil de usar
 - ✅ **Processamento automático**: Escolhe o melhor método automaticamente
+- ✅ **Formatação com timestamps**: Texto organizado por minutos
 - ✅ **Cópia rápida**: Botão para copiar o texto extraído
 
 ## Possíveis Problemas
