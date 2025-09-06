@@ -1,0 +1,163 @@
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from typing import Literal, Optional, List
+import re, os, glob, tempfile, shutil
+
+from youtube_transcript_api import YouTubeTranscriptApi, NoTranscriptFound, TranscriptsDisabled, VideoUnavailable
+import yt_dlp
+from faster_whisper import WhisperModel
+
+app = FastAPI(title="YouTube → Texto")
+
+# Configurar arquivos estáticos
+app.mount("/static", StaticFiles(directory="templates"), name="static")
+
+
+def extract_video_id(url: str) -> str:
+    m = re.search(r"(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})", url)
+    if not m:
+        raise ValueError("URL do YouTube inválida")
+    return m.group(1)
+
+
+def get_official_transcript(video_id: str, languages: Optional[List[str]] = None) -> Optional[str]:
+    """
+    Tenta pegar transcrição oficial (manual ou automática).
+    Prioriza idiomas em `languages`. Se não achar, tenta qualquer uma.
+    
+    Args:
+        video_id (str): ID do vídeo do YouTube
+        languages (Optional[List[str]]): Lista de idiomas preferidos (ex: ["pt", "en"])
+    
+    Returns:
+        Optional[str]: Texto da transcrição ou None se não encontrar
+    """
+    langs = languages or ["pt", "pt-BR", "en"]
+    
+    # Tenta com a API estática primeiro (versões antigas)
+    try:
+        for lang in langs:
+            try:
+                transcript = YouTubeTranscriptApi.get_transcript(video_id, languages=[lang])
+                return " ".join(chunk["text"] for chunk in transcript).strip()
+            except Exception:
+                continue
+        
+        # Tenta qualquer idioma disponível
+        try:
+            transcript = YouTubeTranscriptApi.get_transcript(video_id)
+            return " ".join(chunk["text"] for chunk in transcript).strip()
+        except Exception:
+            pass
+    except:
+        pass
+    
+    # Se falhou, tenta com instância (versões novas)
+    try:
+        api = YouTubeTranscriptApi()
+        
+        for lang in langs:
+            try:
+                transcript_data = api.fetch(video_id, languages=[lang]).to_raw_data()
+                return " ".join(chunk["text"] for chunk in transcript_data).strip()
+            except Exception:
+                continue
+        
+        try:
+            transcript_data = api.fetch(video_id).to_raw_data()
+            return " ".join(chunk["text"] for chunk in transcript_data).strip()
+        except Exception:
+            pass
+    except:
+        pass
+        
+    return None
+
+
+def download_audio(url: str, outdir: str) -> str:
+    outtmpl = os.path.join(outdir, "audio.%(ext)s")
+    ydl_opts = {
+        "format": "bestaudio/best",
+        "outtmpl": outtmpl,
+        "noplaylist": True,
+        "quiet": True,
+        "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}],
+    }
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        ydl.download([url])
+    files = glob.glob(os.path.join(outdir, "audio.*"))
+    if not files:
+        raise RuntimeError("Falha ao baixar áudio.")
+    return files[0]
+
+
+def transcribe_with_whisper(audio_path: str, language: Optional[str] = None) -> dict:
+    model = WhisperModel("small", device="cpu", compute_type="int8")
+    segments, info = model.transcribe(
+        audio_path,
+        vad_filter=True,
+        language=language  # None = detecção automática
+    )
+    text = " ".join(seg.text.strip() for seg in segments).strip()
+    return {"language": info.language, "text": text}
+
+
+class TranscriptResponse(BaseModel):
+    source: Literal["captions", "asr"]
+    language: Optional[str] = None
+    text: str
+
+
+@app.get("/", response_class=HTMLResponse, summary="Página principal")
+def read_root():
+    """
+    Retorna a página HTML principal da aplicação.
+    
+    Esta função serve a interface web onde os usuários podem inserir URLs
+    de vídeos do YouTube para extrair o texto/transcrição.
+    
+    Returns:
+        HTMLResponse: Página HTML com o formulário e interface do usuário
+    """
+    with open("templates/index.html", "r", encoding="utf-8") as f:
+        html_content = f.read()
+    return HTMLResponse(content=html_content, status_code=200)
+
+
+@app.get("/favicon.ico")
+def favicon():
+    """
+    Retorna uma resposta vazia para evitar erro 404 do favicon.
+    
+    Returns:
+        Response: Resposta vazia com status 204 (No Content)
+    """
+    from fastapi import Response
+    return Response(status_code=204)
+
+
+@app.get("/transcript", response_model=TranscriptResponse, summary="Transcreve um vídeo do YouTube")
+def transcript(url: str = Query(..., description="URL do YouTube"),
+               prefer_lang: Optional[str] = Query(None, description="Ex: pt, en")):
+    try:
+        video_id = extract_video_id(url)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # 1) Tenta legendas oficiais
+    text = get_official_transcript(video_id, languages=[prefer_lang] if prefer_lang else None)
+    if text:
+        return TranscriptResponse(source="captions", language=prefer_lang, text=text)
+
+    # 2) Fallback: baixa áudio e transcreve com Whisper
+    tmpdir = tempfile.mkdtemp(prefix="yt2txt_")
+    try:
+        audio_path = download_audio(url, tmpdir)
+        result = transcribe_with_whisper(audio_path, language=prefer_lang)
+        if not result["text"]:
+            raise HTTPException(status_code=500, detail="Não foi possível extrair texto do áudio.")
+        return TranscriptResponse(source="asr", language=result["language"], text=result["text"])
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)

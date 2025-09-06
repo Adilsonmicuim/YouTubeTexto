@@ -1,0 +1,20 @@
+# Ativando virtual env "Windows"
+.venv/Scripts/activate
+
+# 1. Limpar cache do Poetry
+poetry cache clear . --all
+
+# 2. Reinstalar dependências com versões corretas
+poetry add fastapi uvicorn "youtube-transcript-api>=1.2.0" "yt-dlp>=2024.1.0" "faster-whisper>=1.0.0"
+
+# 3. Se ainda houver erro, force a reinstalação
+poetry add "youtube-transcript-api>=1.2.0" --force
+
+# 4. Executar o servidor
+uvicorn app:app --reload --host 0.0.0.0 --port 8000
+
+# 5. Testar API diretamente
+# http://localhost:8000/transcript?url=https://www.youtube.com/watch?v=fsCFrB-9eSc
+
+# 6. Interface web
+# http://localhost:8000
