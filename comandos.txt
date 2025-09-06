@@ -4,7 +4,7 @@
 # 1. Limpar cache do Poetry
 poetry cache clear . --all
 
-# 2. Reinstalar dependências com versões corretas
+# 2. Reinstalar todas as dependências
 poetry add fastapi uvicorn "youtube-transcript-api>=1.2.0" "yt-dlp>=2024.1.0" "faster-whisper>=1.0.0"
 
 # 3. Se ainda houver erro, force a reinstalação

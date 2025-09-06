@@ -47,7 +47,7 @@ http://localhost:8000
 
 1. **Cole a URL do vídeo**: Insira a URL completa do vídeo do YouTube no campo correspondente
 2. **Escolha o idioma** (opcional): Selecione o idioma preferido ou deixe em branco para detecção automática
-3. **Clique em "Extrair Texto"**: O sistema tentará extrair o texto do vídeo
+3. **Clique em "Extrair Texto"**: O sistema extrairá o texto do vídeo automaticamente
 4. **Resultado**: O texto será exibido na tela com informações sobre:
    - Fonte (legendas oficiais ou transcrição automática)
    - Idioma detectado
@@ -56,17 +56,19 @@ http://localhost:8000
 
 ## Funcionalidades
 
-- ✅ **Legendas oficiais**: Prioriza legendas criadas pelo autor do vídeo
-- ✅ **Transcrição automática**: Usa Whisper AI quando legendas não estão disponíveis
-- ✅ **Múltiplos idiomas**: Suporte para português, inglês, espanhol e outros
+- ✅ **Legendas oficiais**: Extrai legendas criadas pelo autor do vídeo ou geradas automaticamente pelo YouTube
+- ✅ **Fallback inteligente**: Se não houver legendas, transcreve o áudio automaticamente com Whisper AI
+- ✅ **Múltiplos idiomas**: Suporte para português, inglês, espanhol e outros idiomas
 - ✅ **Interface moderna**: Design responsivo e fácil de usar
+- ✅ **Processamento automático**: Escolhe o melhor método automaticamente
 - ✅ **Cópia rápida**: Botão para copiar o texto extraído
 
 ## Possíveis Problemas
 
 - **FFmpeg**: Se houver erro com áudio, instale o FFmpeg no sistema
-- **Tempo de processamento**: Vídeos longos podem demorar alguns minutos
+- **Tempo de processamento**: Vídeos sem legendas podem demorar alguns minutos (transcrição de áudio)
 - **Vídeos privados**: Só funciona com vídeos públicos do YouTube
+- **Vídeos muito longos**: Transcrição de áudio pode falhar em vídeos muito extensos
 
 ## Solucionando Problemas
 
@@ -87,11 +89,11 @@ Se a API do YouTube Transcript não funcionar:
 poetry add "youtube-transcript-api>=1.2.0" --force
 ```
 
-### Erro "JSON.parse: unexpected character"
-Este erro indica que o servidor retornou uma resposta não-JSON (provavelmente uma mensagem de erro HTML). Verifique:
-1. Se o servidor está rodando corretamente
-2. Se a URL do vídeo está correta
-3. Se o vídeo tem legendas disponíveis
+### Erro de FFmpeg (Postprocessing)
+Se aparecer erro sobre FFmpeg não encontrado:
+1. Instale o FFmpeg no seu sistema
+2. Ou aguarde - o sistema tentará transcrição quando não há legendas
+3. Prefira vídeos com legendas para processamento mais rápido
 
 ### Testando a API Diretamente
 Para testar se a API está funcionando, acesse:

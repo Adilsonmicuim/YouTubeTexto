@@ -77,6 +77,19 @@ def get_official_transcript(video_id: str, languages: Optional[List[str]] = None
 
 
 def download_audio(url: str, outdir: str) -> str:
+    """
+    Baixa o áudio de um vídeo do YouTube.
+    
+    Args:
+        url (str): URL do vídeo do YouTube
+        outdir (str): Diretório onde salvar o áudio
+    
+    Returns:
+        str: Caminho para o arquivo de áudio baixado
+        
+    Raises:
+        RuntimeError: Se não conseguir baixar o áudio
+    """
     outtmpl = os.path.join(outdir, "audio.%(ext)s")
     ydl_opts = {
         "format": "bestaudio/best",
@@ -94,6 +107,16 @@ def download_audio(url: str, outdir: str) -> str:
 
 
 def transcribe_with_whisper(audio_path: str, language: Optional[str] = None) -> dict:
+    """
+    Transcreve um arquivo de áudio usando Whisper.
+    
+    Args:
+        audio_path (str): Caminho para o arquivo de áudio
+        language (Optional[str]): Idioma para transcrição (None = detecção automática)
+    
+    Returns:
+        dict: Dicionário com 'language' e 'text' da transcrição
+    """
     model = WhisperModel("small", device="cpu", compute_type="int8")
     segments, info = model.transcribe(
         audio_path,
@@ -138,18 +161,32 @@ def favicon():
     return Response(status_code=204)
 
 
-@app.get("/transcript", response_model=TranscriptResponse, summary="Transcreve um vídeo do YouTube")
+@app.get("/transcript", response_model=TranscriptResponse, summary="Extrai texto de um vídeo do YouTube")
 def transcript(url: str = Query(..., description="URL do YouTube"),
                prefer_lang: Optional[str] = Query(None, description="Ex: pt, en")):
+    """
+    Extrai texto de um vídeo do YouTube usando legendas ou transcrição de áudio.
+    Primeiro tenta legendas oficiais, depois faz fallback para transcrição com Whisper.
+    
+    Args:
+        url (str): URL do vídeo do YouTube
+        prefer_lang (Optional[str]): Idioma preferido para as legendas/transcrição
+    
+    Returns:
+        TranscriptResponse: Resposta contendo o texto extraído
+        
+    Raises:
+        HTTPException: Se a URL for inválida ou não conseguir extrair texto
+    """
     try:
         video_id = extract_video_id(url)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    # 1) Tenta legendas oficiais
+    # 1) Tenta legendas oficiais primeiro
     text = get_official_transcript(video_id, languages=[prefer_lang] if prefer_lang else None)
     if text:
-        return TranscriptResponse(source="captions", language=prefer_lang, text=text)
+        return TranscriptResponse(source="captions", language=prefer_lang or "auto", text=text)
 
     # 2) Fallback: baixa áudio e transcreve com Whisper
     tmpdir = tempfile.mkdtemp(prefix="yt2txt_")
@@ -159,5 +196,7 @@ def transcript(url: str = Query(..., description="URL do YouTube"),
         if not result["text"]:
             raise HTTPException(status_code=500, detail="Não foi possível extrair texto do áudio.")
         return TranscriptResponse(source="asr", language=result["language"], text=result["text"])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao processar áudio: {str(e)}")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
