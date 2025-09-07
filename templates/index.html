@@ -275,7 +275,7 @@
             </div>
 
             <div class="result" id="result">
-                <h3>📝 Texto Extraído</h3>
+                <h3>Texto Extraído</h3>
                 <div class="result-info">
                     <div class="info-item">
                         <div class="info-label">Fonte</div>
@@ -288,6 +288,10 @@
                     <div class="info-item">
                         <div class="info-label">Caracteres</div>
                         <div class="info-value" id="charCount">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Palavras</div>
+                        <div class="info-value" id="wordCount">-</div>
                     </div>
                 </div>
                 <div class="transcript-text" id="transcriptText"></div>
@@ -339,6 +343,10 @@
                 document.getElementById('charCount').textContent = 
                     data.text.length.toLocaleString();
                 
+                // Calcular e exibir contagem de palavras
+                const wordCount = countWords(data.text);
+                document.getElementById('wordCount').textContent = wordCount.toLocaleString();
+                
                 // Formatar texto com timestamps
                 const formattedText = formatTextWithTimestamps(data.text);
                 document.getElementById('transcriptText').innerHTML = formattedText;
@@ -353,6 +361,19 @@
                 submitBtn.disabled = false;
             }
         });
+
+        function countWords(text) {
+            if (!text) return 0;
+            
+            // Remove timestamps e quebras de linha extras
+            const cleanText = text.replace(/^\d{2}:\d{2}$/gm, '')
+                                 .replace(/\n+/g, ' ')
+                                 .trim();
+            
+            // Conta palavras (separa por espaços e filtra strings vazias)
+            const words = cleanText.split(/\s+/).filter(word => word.length > 0);
+            return words.length;
+        }
 
         function formatTextWithTimestamps(text) {
             if (!text) return '';
