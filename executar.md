@@ -60,7 +60,7 @@ http://localhost:8000
 - ✅ **Detecção automática de idioma**: Sistema identifica e usa o idioma padrão do vídeo
 - ✅ **Interface simplificada**: Design limpo e fácil de usar
 - ✅ **Processamento automático**: Escolhe o melhor método automaticamente
-- ✅ **Formatação com timestamps**: Texto organizado por minutos
+- ✅ **Formatação com timestamps**: Texto organizado a cada 30 segundos para navegação fácil
 - ✅ **Cópia rápida**: Botão para copiar o texto extraído
 
 ## Possíveis Problemas

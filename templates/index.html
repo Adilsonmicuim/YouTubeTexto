@@ -176,11 +176,15 @@
             font-weight: bold;
             color: #667eea;
             font-size: 14px;
-            margin-top: 15px;
-            margin-bottom: 8px;
+            margin-top: 20px;
+            margin-bottom: 10px;
             display: block;
             border-bottom: 1px solid #e9ecef;
-            padding-bottom: 4px;
+            padding-bottom: 5px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         .transcript-text .timestamp:first-child {
@@ -188,8 +192,9 @@
         }
 
         .transcript-text .paragraph {
-            margin-bottom: 20px;
+            margin-bottom: 25px;
             text-align: justify;
+            line-height: 1.7;
         }
 
         .error {
@@ -360,7 +365,7 @@
             for (let i = 0; i < lines.length; i++) {
                 const line = lines[i].trim();
                 
-                // Verifica se é um timestamp (formato MM:SS)
+                // Verifica se é um timestamp (formato MM:SS - agora com segundos variados)
                 if (line.match(/^\d{2}:\d{2}$/)) {
                     // Se há um parágrafo anterior, adiciona ele
                     if (currentParagraph) {
@@ -368,7 +373,7 @@
                         currentParagraph = '';
                     }
                     // Adiciona o timestamp
-                    formattedHtml += `<span class="timestamp">${line}</span>`;
+                    formattedHtml += `<span class="timestamp">🕒 ${line}</span>`;
                 } else if (line) {
                     // Adiciona texto ao parágrafo atual
                     if (currentParagraph) {

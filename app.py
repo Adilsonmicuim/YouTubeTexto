@@ -24,19 +24,19 @@ def extract_video_id(url: str) -> str:
 
 def format_transcript_with_timestamps(transcript_data: List[dict]) -> str:
     """
-    Formata a transcrição agrupando por minutos com timestamps.
+    Formata a transcrição agrupando a cada 30 segundos com timestamps.
     
     Args:
         transcript_data (List[dict]): Lista de chunks com 'start', 'duration' e 'text'
     
     Returns:
-        str: Texto formatado com timestamps por minuto
+        str: Texto formatado com timestamps a cada 30 segundos
     """
     if not transcript_data:
         return ""
     
-    # Agrupa chunks por minuto
-    minutes_data = {}
+    # Agrupa chunks a cada 30 segundos
+    intervals_data = {}
     
     for chunk in transcript_data:
         start_time = chunk.get('start', 0)
@@ -45,26 +45,30 @@ def format_transcript_with_timestamps(transcript_data: List[dict]) -> str:
         if not text:
             continue
             
-        # Calcula o minuto (arredonda para baixo)
-        minute = int(start_time // 60)
+        # Calcula o intervalo de 30 segundos (arredonda para baixo)
+        interval = int(start_time // 30) * 30
         
-        if minute not in minutes_data:
-            minutes_data[minute] = []
+        if interval not in intervals_data:
+            intervals_data[interval] = []
         
-        minutes_data[minute].append(text)
+        intervals_data[interval].append(text)
     
     # Formata o texto final
     formatted_parts = []
     
-    for minute in sorted(minutes_data.keys()):
+    for interval in sorted(intervals_data.keys()):
+        # Calcula minutos e segundos
+        minutes = int(interval // 60)
+        seconds = int(interval % 60)
+        
         # Formata o timestamp (MM:SS)
-        timestamp = f"{minute:02d}:00"
+        timestamp = f"{minutes:02d}:{seconds:02d}"
         
-        # Junta todos os textos deste minuto
-        minute_text = " ".join(minutes_data[minute]).strip()
+        # Junta todos os textos deste intervalo
+        interval_text = " ".join(intervals_data[interval]).strip()
         
-        if minute_text:
-            formatted_parts.append(f"{timestamp}\n{minute_text}")
+        if interval_text:
+            formatted_parts.append(f"{timestamp}\n{interval_text}")
     
     return "\n\n".join(formatted_parts)
 
